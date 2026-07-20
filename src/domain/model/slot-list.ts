@@ -49,9 +49,7 @@ export function insertSlotSorted(
     end: slot.end,
     _priority: slot._priority,
   };
-  const index = slots.findIndex(
-    (s) => rawDatetime(s, date) > slot.datetime,
-  );
+  const index = slots.findIndex((s) => rawDatetime(s, date) > slot.datetime);
   const result = [...slots];
   result.splice(index === -1 ? slots.length : index, 0, inserted);
   return result;

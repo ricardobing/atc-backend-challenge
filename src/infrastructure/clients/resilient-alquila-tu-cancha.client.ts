@@ -9,7 +9,10 @@ import {
   AlquilaTuCanchaClient,
   RequestOptions,
 } from '../../domain/ports/aquila-tu-cancha.client';
-import { CircuitBreaker, CircuitOpenError } from '../resilience/circuit-breaker';
+import {
+  CircuitBreaker,
+  CircuitOpenError,
+} from '../resilience/circuit-breaker';
 import {
   QueueTimeoutError,
   TokenBucketQueue,

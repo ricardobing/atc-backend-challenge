@@ -29,7 +29,12 @@ export function aClub(overrides: Partial<Club> & { id: number }): Club {
 export function aCourt(overrides: Partial<Court> & { id: number }): Court {
   return {
     name: `Cancha ${overrides.id}`,
-    attributes: { floor: 'synthetic', light: true, roofed: false, beelup: false },
+    attributes: {
+      floor: 'synthetic',
+      light: true,
+      roofed: false,
+      beelup: false,
+    },
     sports: [],
     ...overrides,
   };
