@@ -16,6 +16,8 @@ import { Slot } from './slot';
  *   rewritten one.
  */
 const LEGACY_BASE_DATE = '2022-08-20';
+// covers both the base date and the past-midnight day (2022-08-21)
+const LEGACY_BASE_MONTH = '2022-08-2';
 
 /** Reconstructs the raw (legacy) datetime of a cached slot. */
 function rawDatetime(slot: Slot, date: string): string {
@@ -32,6 +34,11 @@ export function removeSlotByStart(slots: Slot[], slot: Slot): Slot[] {
  * Inserts the slot preserving the legacy ordering, rewriting `datetime`
  * for the target date. No-op if a slot with the same `start` is already
  * present (idempotency against duplicated events).
+ *
+ * The incoming slot usually carries the raw legacy datetime (that is
+ * what the mock puts in its event payloads), but a datetime already
+ * rewritten to some concrete date is normalized back first, so ordering
+ * is stable either way.
  */
 export function insertSlotSorted(
   slots: Slot[],
@@ -41,15 +48,18 @@ export function insertSlotSorted(
   if (slots.some((s) => s.start === slot.start)) {
     return slots;
   }
+  const raw = slot.datetime.startsWith(LEGACY_BASE_MONTH)
+    ? slot.datetime
+    : `${LEGACY_BASE_DATE} ${slot.start}`;
   const inserted: Slot = {
     price: slot.price,
     duration: slot.duration,
-    datetime: slot.datetime.replace(LEGACY_BASE_DATE, date),
+    datetime: raw.replace(LEGACY_BASE_DATE, date),
     start: slot.start,
     end: slot.end,
     _priority: slot._priority,
   };
-  const index = slots.findIndex((s) => rawDatetime(s, date) > slot.datetime);
+  const index = slots.findIndex((s) => rawDatetime(s, date) > raw);
   const result = [...slots];
   result.splice(index === -1 ? slots.length : index, 0, inserted);
   return result;
