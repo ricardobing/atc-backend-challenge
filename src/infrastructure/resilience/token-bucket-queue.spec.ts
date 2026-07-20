@@ -61,8 +61,10 @@ describe('TokenBucketQueue', () => {
       queue.run(task(log, 'high-2'), 'high'),
     ];
 
-    // one token is refunded per window per started request
-    await advance(60_000 * 5);
+    // one token is refunded per window per settled request
+    for (let i = 0; i < 5; i++) {
+      await advance(60_000);
+    }
     await Promise.all(pending);
 
     expect(log).toEqual(['warm', 'high-1', 'high-2', 'normal-1', 'low-1']);

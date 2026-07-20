@@ -16,10 +16,12 @@ interface Waiter {
 const PRIORITY_ORDER: RequestPriority[] = ['high', 'normal', 'low'];
 
 /**
- * Token bucket that mirrors the mock's rate limiter: it allows at most
- * `capacity` request starts within any sliding 60s window (each consumed
- * token is returned `windowMs` after the request *started*, which is
- * exactly how the mock decrements its counter).
+ * Token bucket that mirrors the mock's sliding-window rate limiter: at
+ * most `capacity` requests may start within any `windowMs` window. Each
+ * consumed token is returned `windowMs` after the request *settled* — a
+ * deliberately conservative reading of the upstream limiter (which
+ * counts from receive time), so we can never run ahead of it no matter
+ * the network jitter.
  *
  * Excess work queues up and is released in priority order (high before
  * normal before low, FIFO within a priority).
@@ -54,8 +56,16 @@ export class TokenBucketQueue {
     timeoutMs?: number,
   ): Promise<T> {
     await this.acquire(priority, timeoutMs);
-    this.scheduleRefund();
-    return fn();
+    try {
+      return await fn();
+    } finally {
+      // Refund only once the request settled: the mock releases its own
+      // counter 60s after *receiving* a request, so counting from our
+      // send time could overlap ahead of it under network jitter. The
+      // response time is always later than the receive time, so this can
+      // never outpace the upstream window.
+      this.scheduleRefund();
+    }
   }
 
   private acquire(
@@ -96,10 +106,9 @@ export class TokenBucketQueue {
     for (const priority of PRIORITY_ORDER) {
       const waiter = this.waiting[priority].shift();
       if (waiter) {
-        // Hand the token straight to the next waiter, whose request
-        // starts now: its own refund is scheduled from this moment.
+        // Hand the token straight to the next waiter; its run() will
+        // schedule the next refund once its own request settles.
         if (waiter.timer) clearTimeout(waiter.timer);
-        this.scheduleRefund();
         waiter.resolve();
         return;
       }
