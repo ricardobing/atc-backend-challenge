@@ -35,3 +35,6 @@ lerna-debug.log*
 !.vscode/extensions.json
 # npm artifacts (the project is yarn-based)
 package-lock.json
+
+# personal interview-prep notes, not part of the delivery
+/docs/interno-manifiesto-cambios.md
