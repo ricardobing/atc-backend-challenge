@@ -2,19 +2,36 @@ import { Slot } from './slot';
 
 /**
  * Pure helpers to mutate an availability list the same way the legacy
- * system does. Slots are identified by their time-of-day (`start`): the
- * booking events carry a fixed base date in `datetime`, so matching by
- * date would never hit the cached, date-rewritten entries.
+ * system does.
+ *
+ * The legacy system stores every slot against a fixed base date
+ * (2022-08-20) and rewrites it per request with
+ * `datetime.replace('2022-08-20', date)`. Two consequences we must
+ * replicate exactly:
+ *
+ * - Booking events carry the *raw* datetime, so slots are matched by
+ *   time-of-day (`start`), never by date.
+ * - Past-midnight slots (raw datetime on 2022-08-21) are not rewritten
+ *   and always sort last, so ordering follows the raw datetime, not the
+ *   rewritten one.
  */
+const LEGACY_BASE_DATE = '2022-08-20';
+
+/** Reconstructs the raw (legacy) datetime of a cached slot. */
+function rawDatetime(slot: Slot, date: string): string {
+  return slot.datetime.startsWith(date)
+    ? `${LEGACY_BASE_DATE} ${slot.start}`
+    : slot.datetime;
+}
 
 export function removeSlotByStart(slots: Slot[], slot: Slot): Slot[] {
   return slots.filter((s) => s.start !== slot.start);
 }
 
 /**
- * Inserts the slot keeping the list sorted by `start`, rewriting the date
- * part of `datetime` to the target date. No-op if a slot with the same
- * `start` is already present (idempotency against duplicated events).
+ * Inserts the slot preserving the legacy ordering, rewriting `datetime`
+ * for the target date. No-op if a slot with the same `start` is already
+ * present (idempotency against duplicated events).
  */
 export function insertSlotSorted(
   slots: Slot[],
@@ -27,12 +44,14 @@ export function insertSlotSorted(
   const inserted: Slot = {
     price: slot.price,
     duration: slot.duration,
-    datetime: `${date} ${slot.start}`,
+    datetime: slot.datetime.replace(LEGACY_BASE_DATE, date),
     start: slot.start,
     end: slot.end,
     _priority: slot._priority,
   };
-  const index = slots.findIndex((s) => s.start > slot.start);
+  const index = slots.findIndex(
+    (s) => rawDatetime(s, date) > slot.datetime,
+  );
   const result = [...slots];
   result.splice(index === -1 ? slots.length : index, 0, inserted);
   return result;
